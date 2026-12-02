@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Gestão de Ambientes — Firjan SENAI Jacarepaguá</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Vue.js 3 -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <!-- FontAwesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <style>
+    :root {
+      --azul-firjan: #005093;
+      --azul-claro: #009EE2;
+      --cinza-escuro: #333333;
+      --cinza-claro: #F4F5F7;
+    }
+
+    body {
+      background-color: var(--cinza-claro);
+      color: var(--cinza-escuro);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .bg-firjan { background-color: var(--azul-firjan); }
+    .text-firjan { color: var(--azul-firjan); }
+    .border-firjan { border-color: var(--azul-firjan); }
+
+    .bg-senai-blue { background-color: var(--azul-claro); }
+    .text-senai-blue { color: var(--azul-claro); }
+    .border-senai-blue { border-color: var(--azul-claro); }
+
+    @media (max-width: 640px) {
+      select, input, button {
+        font-size: 14px !important;
+      }
+    }
+
+    .touch-scroller {
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .slide-fade-enter-active, .slide-fade-leave-active {
+      transition: all 0.2s ease-in-out;
+    }
+    .slide-fade-enter-from { opacity: 0; transform: scale(0.98); }
+    .slide-fade-leave-to { opacity: 0; transform: scale(1.01); }
+
+    /* Suporte a bordas limpas para elementos sticky em tabelas */
+    .table-sticky-fix {
+      border-separate: 0;
+      border-collapse: separate;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
+  <div id="app" class="min-h-screen flex flex-col">
+    
+    <!-- CABEÇALHO PRINCIPAL -->
+    <header class="bg-firjan text-white shadow-md sticky top-0 z-50 border-b-4 border-senai-blue">
+      <div class="max-w-[1920px] mx-auto px-3 sm:px-6 py-2 flex flex-col md:flex-row justify-between items-stretch md:items-center gap-2 sm:gap-4">
+        
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center space-x-2.5 sm:space-x-4">
+            <div class="bg-white p-1.5 sm:p-2 rounded-lg shadow-sm flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-industry text-firjan text-base sm:text-xl"></i>
+            </div>
+            <div>
+              <h1 class="font-bold text-xs sm:text-lg tracking-wide leading-none uppercase">FIRJAN SENAI JACAREPAGUÁ</h1>
+              <p class="text-[10px] sm:text-xs text-sky-200 font-medium mt-0.5 sm:mt-1 flex items-center gap-1.5">
+                <span>Painel do Dashboard</span>
+                <span class="text-sky-400">•</span>
+                <span class="font-bold text-white">{{ diaAtualNome }}, {{ dataHojeFormatada }}</span>
+              </p>
+            </div>
+          </div>
+
+          <!-- Status Sync Mobile -->
+          <div class="md:hidden px-2 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1"
+               :class="statusSyncClass"
+               :title="statusSyncText">
+            <i class="fa-solid" :class="statusSyncIcon"></i>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between md:justify-end gap-2">
+          <div class="hidden md:flex px-3 py-1 rounded-lg border text-xs font-bold items-center gap-2 shadow-inner"
+               :class="statusSyncClass"
+               :title="statusSyncText">
+            <i class="fa-solid" :class="statusSyncIcon"></i>
+            <span>{{ statusSyncText }}</span>
+          </div>
+
+          <!-- NAVEGAÇÃO DE ABAS -->
+          <div class="flex flex-1 sm:flex-initial bg-blue-950 p-1 rounded-lg border border-blue-800 justify-center">
+            <button @click="mudarAba('dashboard')" 
+                    :class="abaAtiva === 'dashboard' ? 'bg-senai-blue text-white font-bold shadow-sm' : 'text-slate-300 hover:text-white'" 
+                    class="flex-1 sm:flex-none px-4 py-1.5 rounded-md text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-desktop"></i>
+              <span>Dashboard</span>
+            </button>
+            <!-- Botão Cadastro protegido por senha -->
+            <button @click="solicitarAcesso('planejamento')" 
+                    :class="abaAtiva === 'planejamento' ? 'bg-senai-blue text-white font-bold shadow-sm' : 'text-slate-300 hover:text-white'" 
+                    class="flex-1 sm:flex-none px-4 py-1.5 rounded-md text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-lock text-amber-300 text-[10px]" v-if="!autenticado"></i>
+              <i class="fa-solid fa-pen-to-square" v-else></i>
+              <span>Cadastro</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </header>
+
+    <div v-if="isOffline" class="bg-amber-500 text-amber-950 px-3 py-1 text-center text-xs font-extrabold flex items-center justify-center gap-2 shadow-inner">
+      <i class="fa-solid fa-wifi-slash"></i>
+      <span>Modo Offline: Alterações salvas localmente.</span>
+    </div>
+
+    <main class="flex-1 max-w-[1920px] w-full mx-auto p-2.5 sm:p-4 flex flex-col">
+
+      <!-- DASHBOARD (APENAS VISUALIZAÇÃO) -->
+      <section v-if="abaAtiva === 'dashboard'" class="flex-1 flex flex-col space-y-3">
+        
+        <!-- CONTROLES DO DASHBOARD -->
+        <div class="bg-white p-2.5 sm:p-3 rounded-xl shadow-sm border border-slate-200 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 border-l-4 border-firjan">
+          
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 touch-scroller">
+            <span class="bg-firjan text-white text-[10px] sm:text-xs font-black uppercase tracking-wider px-2 py-1 sm:py-1.5 rounded-lg shadow-sm whitespace-nowrap">
+              <i class="fa-solid fa-layer-group text-senai-blue"></i> ANDAR:
+            </span>
+
+            <button v-for="(andar, idx) in andares" :key="andar.nome"
+                    @click="setAndarManual(idx)"
+                    :class="andarAtualIndex === idx ? 'bg-senai-blue text-white font-extrabold shadow-md' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 font-semibold'"
+                    class="px-2.5 py-1 sm:py-1.5 rounded-lg text-xs transition duration-150 whitespace-nowrap cursor-pointer active:scale-95">
+              {{ andar.nome }}
+            </button>
+
+            <button @click="toggleAutoPlay" 
+                    :class="autoPlayAtivo ? 'bg-rose-600 text-white animate-pulse' : 'bg-emerald-600 text-white'"
+                    class="px-2.5 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ml-auto sm:ml-2 cursor-pointer shadow-sm">
+              <i class="fa-solid" :class="autoPlayAtivo ? 'fa-pause' : 'fa-play'"></i>
+              <span class="ml-1">{{ autoPlayAtivo ? 'Pausar TV' : 'Modo TV' }}</span>
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between lg:justify-end gap-2 border-t lg:border-t-0 pt-2 lg:pt-0 border-slate-100">
+            <span class="text-xs font-bold text-slate-500 uppercase flex items-center gap-1 shrink-0">
+              <i class="fa-solid fa-clock text-senai-blue"></i> Turno:
+            </span>
+            <div class="flex bg-slate-100 p-1 rounded-lg border border-slate-200 gap-1 flex-1 lg:flex-initial">
+              <button v-for="t in turnos" :key="t" @click="selecionarTurnoManual(t)"
+                      :class="turnoDashboard === t ? 'bg-firjan text-white font-bold shadow-md' : 'bg-white text-slate-700 hover:bg-slate-200 font-semibold border border-slate-200'"
+                      class="flex-1 lg:flex-none px-2.5 py-1 rounded-md text-xs transition-all cursor-pointer relative text-center">
+                {{ t }}
+                <span v-if="turnoAutomaticoCalculado === t" class="inline-block w-2 h-2 rounded-full bg-emerald-400 ml-0.5" title="Horário Atual"></span>
+              </button>
+            </div>
+            <button @click="sincronizarTurnoAutomatico" class="text-[10px] text-senai-blue font-bold hover:underline px-1 shrink-0" title="Voltar ao turno atual">
+              <i class="fa-solid fa-rotate-right"></i>
+            </button>
+          </div>
+
+        </div>
+
+        <!-- CARDS DOS AMBIENTES -->
+        <transition name="slide-fade" mode="out-in">
+          <div :key="andarAtualIndex" class="flex-1">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2.5 sm:gap-3">
+              
+              <div v-for="amb in andarAtual.ambientes" :key="amb"
+                   class="bg-white rounded-xl shadow-sm border-2 transition duration-150 flex flex-col justify-between overflow-hidden p-3"
+                   :class="getCardStatusClass(amb)">
+                
+                <div class="flex justify-between items-center mb-1.5">
+                  <span class="font-black text-xs sm:text-sm text-firjan truncate" :title="amb">{{ amb }}</span>
+                  <span class="text-[9px] font-black uppercase px-2 py-0.5 rounded shrink-0"
+                        :class="getStatusBadgeClass(amb)">
+                    {{ getStatusText(amb) }}
+                  </span>
+                </div>
+
+                <!-- DOCENTE REAL / EM SALA -->
+                <div class="bg-slate-50/90 p-2.5 rounded-lg border border-slate-200 text-center my-1 shadow-inner flex flex-col justify-center min-h-[52px]">
+                  <span class="text-[9px] font-black uppercase text-slate-400 block tracking-wider mb-0.5">Em Sala (Real):</span>
+                  <span class="font-black text-sm sm:text-base text-slate-900 leading-tight block truncate" :title="getDadosCard(amb).real">
+                    {{ getDadosCard(amb).real || '— VAGO —' }}
+                  </span>
+                </div>
+
+                <!-- DOCENTE PLANEJADO -->
+                <div class="flex items-center justify-between text-[10px] text-slate-500 pt-1.5 border-t border-slate-100 mt-0.5">
+                  <span class="font-bold uppercase text-[9px] text-slate-400">Planejado:</span>
+                  <span class="font-semibold text-slate-600 truncate max-w-[110px] text-[10px]" :title="getDadosCard(amb).planejado">
+                    {{ getDadosCard(amb).planejado || '—' }}
+                  </span>
+                </div>
+
+              </div>
+
+            </div>
+          </div>
+        </transition>
+
+        <!-- NAVEGAÇÃO -->
+        <div class="flex justify-between items-center text-xs text-slate-500 pt-1">
+          <button @click="mudarAndar(-1)" class="hover:text-firjan font-bold p-1 flex items-center gap-1 cursor-pointer active:scale-95">
+            <i class="fa-solid fa-chevron-left"></i> Anterior
+          </button>
+          <span class="font-medium text-[11px] sm:text-xs">Andar {{ andarAtualIndex + 1 }} de {{ andares.length }}</span>
+          <button @click="mudarAndar(1)" class="hover:text-firjan font-bold p-1 flex items-center gap-1 cursor-pointer active:scale-95">
+            Próximo <i class="fa-solid fa-chevron-right"></i>
+          </button>
+        </div>
+
+      </section>
+
+      <!-- TELA DE CADASTRO E GERENCIAMENTO DE DOCENTES -->
+      <section v-if="abaAtiva === 'planejamento'" class="space-y-3">
+        
+        <!-- BARRA FIXA DE CONTROLE DO TURNO -->
+        <div class="bg-white p-2.5 sm:p-3 rounded-xl shadow-md border border-slate-200 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 border-l-4 border-firjan sticky top-[52px] sm:top-[60px] z-30">
+          
+          <div class="flex items-center justify-between sm:justify-start gap-2">
+            <span class="text-xs sm:text-sm font-bold text-firjan whitespace-nowrap flex items-center gap-1">
+              <i class="fa-solid fa-clock text-senai-blue"></i> Turno Ativo:
+            </span>
+            <div class="flex bg-slate-100 p-1 rounded-lg border border-slate-200 gap-1 flex-1 sm:flex-initial">
+              <button v-for="t in turnos" :key="t" @click="turnoPlanejamento = t"
+                      :class="turnoPlanejamento === t ? 'bg-firjan text-white font-bold shadow-md' : 'bg-white text-slate-700 hover:bg-slate-200 font-semibold border border-slate-200'"
+                      class="flex-1 sm:flex-none px-3 py-1 rounded-md text-xs transition-all cursor-pointer text-center">
+                {{ t }}
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button @click="modalDocentesAberto = true" class="flex-1 sm:flex-initial px-3 py-1.5 text-xs bg-sky-50 text-firjan hover:bg-sky-100 border border-sky-200 rounded-lg font-bold transition flex items-center justify-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-users-gear text-senai-blue"></i> Gerenciar Docentes ({{ listaDocentes.length }})
+            </button>
+            <button @click="limparTurno" class="px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg transition flex items-center justify-center gap-1 cursor-pointer">
+              <i class="fa-solid fa-trash-can"></i> Limpar Turno
+            </button>
+          </div>
+
+        </div>
+
+        <!-- CONTAINER DA TABELA COM ROLAGEM DUPLA E FIXAÇÃO ESTRUTURAL -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-auto max-h-[calc(100vh-190px)] sm:max-h-[calc(100vh-210px)] touch-scroller relative">
+          <table class="w-full text-left table-sticky-fix min-w-[750px] sm:min-w-[950px]">
+            
+            <!-- CABEÇALHO DA TABELA FIXO NO TOPO -->
+            <thead class="sticky top-0 z-20 bg-firjan">
+              <tr class="text-white text-[11px] sm:text-xs uppercase tracking-wider">
+                
+                <!-- CÉLULA SUPERIOR ESQUERDA (AMBIENTE + TURNO FIXO) -->
+                <th class="p-2 sm:p-2.5 w-36 sm:w-48 sticky top-0 left-0 z-30 bg-firjan border-r border-b border-blue-900 shadow-sm">
+                  <div class="flex flex-col">
+                    <span class="font-extrabold text-white text-xs">Ambiente / Andar</span>
+                    <span class="text-[10px] text-sky-200 font-semibold lowercase tracking-normal flex items-center gap-1 mt-0.5">
+                      <i class="fa-solid fa-tag text-[9px] text-amber-300"></i> Turno: <strong class="uppercase text-white">{{ turnoPlanejamento }}</strong>
+                    </span>
+                  </div>
+                </th>
+
+                <!-- DIAS DA SEMANA FIXOS NO TOPO -->
+                <th v-for="dia in diasSemana" :key="dia" class="p-2.5 sm:p-3 text-center border-r border-b border-blue-900 min-w-[135px] sm:min-w-[160px] bg-firjan font-extrabold">
+                  {{ dia }}
+                </th>
+
+              </tr>
+            </thead>
+
+            <tbody class="divide-y divide-slate-200 text-xs">
+              <tr v-for="amb in ambientes" :key="amb" class="hover:bg-slate-50 transition">
+                
+                <!-- COLUNA AMBIENTE FIXA NA ESQUERDA COM MARCAÇÃO DO ANDAR -->
+                <td class="p-2 sm:p-2.5 font-bold text-firjan bg-slate-100 sticky left-0 z-10 border-r border-b border-slate-300 shadow-sm">
+                  <div class="flex flex-col gap-1">
+                    <span class="truncate max-w-[130px] sm:max-w-[180px] text-slate-800 text-xs sm:text-sm font-extrabold leading-tight" :title="amb">
+                      {{ amb }}
+                    </span>
+                    <!-- MARCAÇÃO DO ANDAR FIXADA E VISÍVEL AO ROLAR -->
+                    <span class="inline-flex items-center gap-1 text-[9px] font-black text-senai-blue bg-sky-100 border border-sky-200 px-1.5 py-0.5 rounded-md w-max shadow-m shrink-0">
+                      <i class="fa-solid fa-layer-group text-[8px]"></i>
+                      {{ getAndarDoAmbiente(amb) }}
+                    </span>
+                  </div>
+                </td>
+
+                <!-- CAMPOS DE EDIÇÃO DOS DIAS DA SEMANA -->
+                <td v-for="(dia, dIdx) in diasSemana" :key="dIdx" class="p-1.5 sm:p-2 border-r border-b border-slate-200 bg-white">
+                  <div class="space-y-1.5">
+                    
+                    <!-- SELECT DO PLANEJADO -->
+                    <div>
+                      <span class="text-[9px] text-slate-400 font-bold block uppercase mb-0.5">Planejado:</span>
+                      <select :value="getItem(semanaChave, turnoPlanejamento, amb, dIdx).planejado"
+                              @change="setPlanejadoValue(semanaChave, turnoPlanejamento, amb, dIdx, $event.target.value)"
+                              class="w-full p-1.5 bg-slate-50 border border-slate-200 rounded text-slate-800 text-[11px] sm:text-xs font-semibold focus:bg-white focus:ring-1 focus:ring-senai-blue focus:outline-none cursor-pointer">
+                        <option value="">-- Vago --</option>
+                        <option v-for="doc in listaDocentes" :key="doc" :value="doc">{{ doc }}</option>
+                      </select>
+                    </div>
+
+                    <!-- SELECT DO REAL -->
+                    <div>
+                      <span class="text-[9px] text-slate-400 font-bold block uppercase mb-0.5">Real:</span>
+                      <select :value="getItem(semanaChave, turnoPlanejamento, amb, dIdx).real"
+                              @change="setRealValue(semanaChave, turnoPlanejamento, amb, dIdx, $event.target.value)"
+                              class="w-full p-1.5 border rounded text-[11px] sm:text-xs font-bold focus:ring-1 focus:outline-none cursor-pointer"
+                              :class="getCelulaClass(amb, dIdx)">
+                        <option value="">-- Vago --</option>
+                        <option v-for="doc in listaDocentes" :key="doc" :value="doc">{{ doc }}</option>
+                      </select>
+                    </div>
+
+                  </div>
+                </td>
+
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- MODAL DE CONFIRMAÇÃO PERSONALIZADO (SUBSTITUI OS ALERTAS NATIVOS DO NAVEGADOR) -->
+    <div v-if="modalConfirmacao.aberto" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+        <div class="bg-firjan text-white p-3.5 sm:p-4 border-b-4 border-senai-blue flex justify-between items-center">
+          <h3 class="font-bold text-xs sm:text-sm uppercase flex items-center gap-2">
+            <i class="fa-solid fa-circle-question text-senai-blue"></i>
+            {{ modalConfirmacao.titulo }}
+          </h3>
+          <button @click="cancelarAcaoModal" class="text-slate-300 hover:text-white cursor-pointer p-1">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="p-4 sm:p-5 space-y-4">
+          <p class="text-xs sm:text-sm text-slate-700 font-medium leading-relaxed">
+            {{ modalConfirmacao.mensagem }}
+          </p>
+          <div class="flex flex-col sm:flex-row gap-2 pt-2 justify-end">
+            <button @click="cancelarAcaoModal" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg text-xs font-bold hover:bg-slate-200 transition cursor-pointer">
+              {{ modalConfirmacao.textoCancelar }}
+            </button>
+            <button @click="confirmarAcaoModal" class="px-4 py-2 bg-senai-blue text-white rounded-lg text-xs font-bold hover:bg-blue-600 transition shadow-md cursor-pointer">
+              {{ modalConfirmacao.textoConfirmar }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL DE SENHA DE ACESSO -->
+    <div v-if="modalSenhaAberto" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200">
+        <div class="bg-firjan text-white p-4 border-b-4 border-senai-blue flex justify-between items-center">
+          <h3 class="font-bold text-sm uppercase flex items-center gap-2">
+            <i class="fa-solid fa-lock text-senai-blue"></i> Acesso Restrito
+          </h3>
+          <button @click="modalSenhaAberto = false" class="text-slate-300 hover:text-white">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="p-5 space-y-4">
+          <p class="text-xs text-slate-600 font-medium">
+            Digite a senha para acessar a área de cadastro e edições:
+          </p>
+          <div>
+            <input type="password" 
+                   v-model="senhaInput" 
+                   @keyup.enter="validarSenha"
+                   placeholder="Digite a senha..." 
+                   class="w-full p-2.5 border border-slate-300 rounded-lg text-sm text-center font-bold tracking-widest focus:ring-2 focus:ring-senai-blue focus:outline-none">
+            <p v-if="erroSenha" class="text-xs text-rose-600 font-bold mt-1.5 flex items-center gap-1 justify-center">
+              <i class="fa-solid fa-circle-exclamation"></i> Senha incorreta! Tente novamente.
+            </p>
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button @click="modalSenhaAberto = false" class="flex-1 bg-slate-100 text-slate-700 py-2 rounded-lg text-xs font-bold hover:bg-slate-200 transition">
+              Cancelar
+            </button>
+            <button @click="validarSenha" class="flex-1 bg-senai-blue text-white py-2 rounded-lg text-xs font-bold hover:bg-blue-600 transition shadow-md">
+              Confirmar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL DE GERENCIAMENTO DE DOCENTES -->
+    <div v-if="modalDocentesAberto" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+      <div class="bg-white rounded-2xl shadow-xl max-w-md w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+        
+        <div class="bg-firjan text-white p-3.5 sm:p-4 flex justify-between items-center border-b-4 border-senai-blue shrink-0">
+          <h3 class="font-bold text-xs sm:text-sm uppercase flex items-center gap-2">
+            <i class="fa-solid fa-users-gear text-senai-blue"></i> Gerenciar Docentes
+          </h3>
+          <button @click="modalDocentesAberto = false" class="text-slate-300 hover:text-white text-lg p-1 cursor-pointer">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="p-3.5 sm:p-4 space-y-4 overflow-y-auto flex-1 touch-scroller">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Novo Docente:</label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input type="text" 
+                     v-model="novoDocenteNome" 
+                     @keyup.enter="adicionarDocenteManual"
+                     placeholder="Ex: CARLOS SILVA..." 
+                     class="flex-1 border p-2.5 sm:p-2 rounded-lg text-xs sm:text-sm focus:ring-2 focus:ring-senai-blue focus:outline-none uppercase">
+              <button @click="adicionarDocenteManual" 
+                      class="bg-senai-blue hover:bg-blue-600 text-white font-bold px-4 py-2.5 sm:py-2 rounded-lg text-xs transition cursor-pointer active:scale-95">
+                Cadastrar
+              </button>
+            </div>
+            <p v-if="mensagemSucessoDocente" class="text-xs text-emerald-600 font-bold mt-1.5 flex items-center gap-1">
+              <i class="fa-solid fa-circle-check"></i> {{ mensagemSucessoDocente }}
+            </p>
+          </div>
+
+          <div>
+            <span class="block text-xs font-bold text-slate-500 mb-2">Cadastrados ({{ listaDocentes.length }}):</span>
+            <div class="max-h-52 sm:max-h-60 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100 bg-slate-50 touch-scroller">
+              
+              <div v-for="(doc, idx) in listaDocentes" :key="idx" class="p-2 sm:p-2.5 flex justify-between items-center hover:bg-white text-xs gap-2">
+                
+                <template v-if="docenteEmEdicaoIndex === idx">
+                  <input type="text" 
+                         v-model="nomeEdicaoDocente" 
+                         @keyup.enter="confirmarEdicaoDocente(idx)"
+                         class="flex-1 p-1 border rounded text-xs font-bold uppercase focus:ring-1 focus:ring-senai-blue">
+                  <button @click="confirmarEdicaoDocente(idx)" class="text-emerald-600 hover:text-emerald-800 p-1.5" title="Salvar">
+                    <i class="fa-solid fa-check"></i>
+                  </button>
+                  <button @click="cancelarEdicaoDocente" class="text-slate-400 hover:text-slate-600 p-1.5" title="Cancelar">
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                </template>
+
+                <template v-else>
+                  <span class="font-bold text-slate-700 truncate flex-1 text-xs">{{ doc }}</span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button @click="iniciarEdicaoDocente(idx)" class="text-sky-600 hover:text-sky-800 p-1.5 cursor-pointer" title="Editar Nome">
+                      <i class="fa-solid fa-pen-to-square"></i>
+                    </button>
+                    <button @click="removerDocente(idx)" class="text-rose-500 hover:text-rose-700 p-1.5 cursor-pointer" title="Remover">
+                      <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                  </div>
+                </template>
+
+              </div>
+
+              <div v-if="listaDocentes.length === 0" class="p-4 text-center text-xs text-slate-400">
+                Nenhum docente cadastrado.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 p-3 text-right border-t border-slate-200 shrink-0">
+          <button @click="modalDocentesAberto = false" class="bg-slate-200 text-slate-700 px-4 py-2 sm:py-1.5 rounded-lg text-xs font-bold hover:bg-slate-300 transition cursor-pointer">
+            Fechar
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const { createApp } = Vue;
+
+    createApp({
+      data() {
+        return {
+          abaAtiva: 'dashboard',
+          semanaChave: '2026-W40',
+          turnos: ['Manhã', 'Tarde', 'Noite'],
+          turnoDashboard: 'Manhã',
+          turnoPlanejamento: 'Manhã',
+          diasSemana: ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira'],
+          
+          estadoSync: 'pronto',
+          isOffline: !navigator.onLine,
+          saveDebounceTimer: null,
+
+          senhaCorreta: '1234',
+          senhaInput: '',
+          modalSenhaAberto: false,
+          erroSenha: false,
+          acaoPendente: null,
+          autenticado: false,
+
+          modalDocentesAberto: false,
+          novoDocenteNome: '',
+          mensagemSucessoDocente: '',
+          docenteEmEdicaoIndex: null,
+          nomeEdicaoDocente: '',
+
+          // MODAL DE CONFIRMAÇÃO PERSONALIZADO
+          modalConfirmacao: {
+            aberto: false,
+            titulo: '',
+            mensagem: '',
+            textoConfirmar: 'Sim',
+            textoCancelar: 'Não',
+            acaoConfirmar: null,
+            acaoCancelar: null
+          },
+
+          andarAtualIndex: 0,
+          autoPlayAtivo: false,
+          autoPlayTimer: null,
+          relogioTimer: null,
+          horaAtual: new Date(),
+
+          andares: [
+            {
+              nome: '1º Andar',
+              ambientes: [
+                'SALA 01', 'SALA 02', 'SALA 03', 'SALA 04',
+                'TI 01', 'TI 02', 'TI 03', 'TI 04',
+                'REDES', 'FABLAB', 'INSTRUMENTAÇÃO', 'AUTOMAÇÃO', 'ELETROTÉCNICA',
+                'PREDIAL', 'INDUSTRIAL', 'COMANDOS', 'BIBLIOTECA'
+              ]
+            },
+            {
+              nome: '2º Andar',
+              ambientes: [
+                'SALA 09', 'SALA 10', 'SALA 11', 'SALA 12',
+                'SALA 13', 'SALA 14', 'SALA 15', 'SALA 16'
+              ]
+            },
+            {
+              nome: '3º Andar',
+              ambientes: [
+                'SALA DE MOTORES', 'SALA 22', 'SALA 23', 'SALA 24',
+                'SALA 26', 'SALA 27', 'SALA 28', 'SALA 29', 'SALA 30',
+                'COLORIMETRIA'
+              ]
+            }
+          ],
+
+          ambientes: [],
+          listaDocentes: [],
+          dados: {}
+        };
+      },
+      computed: {
+        andarAtual() {
+          return this.andares[this.andarAtualIndex] || this.andares[0];
+        },
+        diaAtualIndice() {
+          const hoje = new Date().getDay();
+          if (hoje >= 1 && hoje <= 5) return hoje - 1;
+          return 0; 
+        },
+        diaAtualNome() {
+          return this.diasSemana[this.diaAtualIndice];
+        },
+        dataHojeFormatada() {
+          return this.horaAtual.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        },
+        turnoAutomaticoCalculado() {
+          const hora = this.horaAtual.getHours();
+          const min = this.horaAtual.getMinutes();
+          const totalMin = hora * 60 + min;
+
+          if (totalMin >= 7 * 60 && totalMin <= 11 * 60 + 59) return 'Manhã';
+          if (totalMin >= 12 * 60 && totalMin <= 17 * 60) return 'Tarde';
+          if (totalMin >= 17 * 60 + 1 && totalMin <= 22 * 60) return 'Noite';
+          return 'Manhã'; 
+        },
+        statusSyncClass() {
+          switch (this.estadoSync) {
+            case 'carregando':
+            case 'salvando': return 'border-amber-400 text-amber-300 bg-amber-950/40';
+            case 'sucesso': return 'border-emerald-400 text-emerald-300 bg-emerald-950/40';
+            case 'offline': return 'border-sky-400 text-sky-200 bg-sky-950/40';
+            case 'erro': return 'border-rose-400 text-rose-300 bg-rose-950/40';
+            default: return 'border-sky-400 text-sky-200 bg-sky-950/40';
+          }
+        },
+        statusSyncIcon() {
+          switch (this.estadoSync) {
+            case 'carregando':
+            case 'salvando': return 'fa-spin fa-spinner text-amber-400';
+            case 'sucesso': return 'fa-circle-check text-emerald-400';
+            case 'offline': return 'fa-hard-drive text-sky-300';
+            case 'erro': return 'fa-triangle-exclamation text-rose-400';
+            default: return 'fa-cloud text-sky-300';
+          }
+        },
+        statusSyncText() {
+          switch (this.estadoSync) {
+            case 'carregando': return 'A carregar...';
+            case 'salvando': return 'A guardar...';
+            case 'sucesso': return 'Sincronizado';
+            case 'offline': return 'Salvo localmente';
+            case 'erro': return 'Erro sync';
+            default: return 'Conectado';
+          }
+        }
+      },
+      created() {
+        this.ambientes = this.andares.flatMap(a => a.ambientes);
+        this.carregarDocentesArmazenados();
+        this.carregarDados();
+        this.sincronizarTurnoAutomatico();
+
+        this.relogioTimer = setInterval(() => {
+          this.horaAtual = new Date();
+        }, 1000);
+      },
+      mounted() {
+        window.addEventListener('online', this.atualizarStatusConexao);
+        window.addEventListener('offline', this.atualizarStatusConexao);
+      },
+      beforeUnmount() {
+        window.removeEventListener('online', this.atualizarStatusConexao);
+        window.removeEventListener('offline', this.atualizarStatusConexao);
+        this.pararAutoPlay();
+        if (this.relogioTimer) clearInterval(this.relogioTimer);
+      },
+      methods: {
+        // GERENCIADOR DE CONFIRMAÇÕES
+        solicitarConfirmacao({ titulo, mensagem, textoConfirmar, textoCancelar, acaoConfirmar, acaoCancelar }) {
+          this.modalConfirmacao = {
+            aberto: true,
+            titulo: titulo || 'Confirmação',
+            mensagem,
+            textoConfirmar: textoConfirmar || 'Sim',
+            textoCancelar: textoCancelar || 'Não',
+            acaoConfirmar,
+            acaoCancelar
+          };
+        },
+        confirmarAcaoModal() {
+          if (typeof this.modalConfirmacao.acaoConfirmar === 'function') {
+            this.modalConfirmacao.acaoConfirmar();
+          }
+          this.modalConfirmacao.aberto = false;
+        },
+        cancelarAcaoModal() {
+          if (typeof this.modalConfirmacao.acaoCancelar === 'function') {
+            this.modalConfirmacao.acaoCancelar();
+          }
+          this.modalConfirmacao.aberto = false;
+        },
+
+        getAndarDoAmbiente(amb) {
+          const andar = this.andares.find(a => a.ambientes.includes(amb));
+          return andar ? andar.nome : 'Outro';
+        },
+
+        solicitarAcesso(destino) {
+          if (this.autenticado) {
+            this.executarAcaoPendente(destino);
+          } else {
+            this.acaoPendente = destino;
+            this.senhaInput = '';
+            this.erroSenha = false;
+            this.modalSenhaAberto = true;
+          }
+        },
+        validarSenha() {
+          if (this.senhaInput === this.senhaCorreta) {
+            this.autenticado = true;
+            this.modalSenhaAberto = false;
+            this.erroSenha = false;
+            if (this.acaoPendente) {
+              this.executarAcaoPendente(this.acaoPendente);
+              this.acaoPendente = null;
+            }
+          } else {
+            this.erroSenha = true;
+          }
+        },
+        executarAcaoPendente(acao) {
+          if (acao === 'planejamento') {
+            this.mudarAba('planejamento');
+          } else if (acao === 'docentes') {
+            this.modalDocentesAberto = true;
+          }
+        },
+
+        atualizarStatusConexao() {
+          this.isOffline = !navigator.onLine;
+          if (navigator.onLine) {
+            this.sincronizarComNuvem(); 
+          } else {
+            this.estadoSync = 'offline';
+          }
+        },
+
+        mudarAba(aba) {
+          this.abaAtiva = aba;
+          if (aba !== 'dashboard') this.pararAutoPlay();
+        },
+
+        sincronizarTurnoAutomatico() {
+          this.turnoDashboard = this.turnoAutomaticoCalculado;
+          this.turnoPlanejamento = this.turnoAutomaticoCalculado;
+        },
+
+        selecionarTurnoManual(t) {
+          this.turnoDashboard = t;
+        },
+
+        getItem(semana, turno, amb, diaIdx) {
+          if (!this.dados) this.dados = {};
+          if (!this.dados[semana]) this.dados[semana] = {};
+          if (!this.dados[semana][turno]) this.dados[semana][turno] = {};
+          if (!this.dados[semana][turno][amb]) {
+            this.dados[semana][turno][amb] = [
+              { planejado: '', real: '' },
+              { planejado: '', real: '' },
+              { planejado: '', real: '' },
+              { planejado: '', real: '' },
+              { planejado: '', real: '' }
+            ];
+          }
+          if (!this.dados[semana][turno][amb][diaIdx]) {
+            this.dados[semana][turno][amb][diaIdx] = { planejado: '', real: '' };
+          }
+          return this.dados[semana][turno][amb][diaIdx];
+        },
+
+        setRealValue(semana, turno, amb, diaIdx, valor) {
+          const item = this.getItem(semana, turno, amb, diaIdx);
+          item.real = valor;
+          this.guardarDados();
+        },
+
+        setPlanejadoValue(semana, turno, amb, diaIdx, valor) {
+          // Apenas no PRIMEIRO DIA (diaIdx === 0) e quando um docente for selecionado
+          if (diaIdx === 0 && valor) {
+            this.solicitarConfirmacao({
+              titulo: 'Preenchimento Automático',
+              mensagem: `Deseja alocar o docente "${valor}" para TODA A SEMANA (Planejado e Real) no ambiente "${amb}"?`,
+              textoConfirmar: 'Sim, toda a semana',
+              textoCancelar: 'Não, apenas este dia',
+              acaoConfirmar: () => {
+                for (let i = 0; i < this.diasSemana.length; i++) {
+                  const item = this.getItem(semana, turno, amb, i);
+                  item.planejado = valor;
+                  item.real = valor;
+                }
+                this.guardarDados();
+              },
+              acaoCancelar: () => {
+                const item = this.getItem(semana, turno, amb, diaIdx);
+                item.planejado = valor;
+                this.guardarDados();
+              }
+            });
+            return;
+          }
+
+          // Para outros dias ou se desmarcar: altera apenas a célula correspondente
+          const item = this.getItem(semana, turno, amb, diaIdx);
+          item.planejado = valor;
+          this.guardarDados();
+        },
+
+        setAndarManual(index) {
+          this.andarAtualIndex = index;
+        },
+        mudarAndar(direcao) {
+          if (!this.andares || this.andares.length === 0) return;
+          this.andarAtualIndex = (this.andarAtualIndex + direcao + this.andares.length) % this.andares.length;
+        },
+        toggleAutoPlay() {
+          if (this.autoPlayAtivo) {
+            this.pararAutoPlay();
+          } else {
+            this.iniciarAutoPlay();
+          }
+        },
+        iniciarAutoPlay() {
+          this.pararAutoPlay(); 
+          this.autoPlayAtivo = true;
+          this.autoPlayTimer = setInterval(() => {
+            if (this.autoPlayAtivo && this.abaAtiva === 'dashboard') {
+              this.mudarAndar(1);
+            } else {
+              this.pararAutoPlay();
+            }
+          }, 8000); 
+        },
+        pararAutoPlay() {
+          if (this.autoPlayTimer) {
+            clearInterval(this.autoPlayTimer);
+            this.autoPlayTimer = null;
+          }
+          this.autoPlayAtivo = false;
+        },
+
+        carregarDocentesArmazenados() {
+          const salvos = localStorage.getItem('lista_docentes_firjan');
+          if (salvos) {
+            try { this.listaDocentes = JSON.parse(salvos); } catch(e) { this.listaDocentes = []; }
+          }
+          if (!this.listaDocentes || this.listaDocentes.length === 0) {
+            this.listaDocentes = [
+              'RACHEL', 'FERNANDA FRANCA', 'TÂNIA', 'ABIMAEL', 'LUAN',
+              'LEANDRO', 'ANDRÉ - RPCI', 'EIZAGUIRRE', 'ANDREA',
+              'ROBSON - RPCI', 'LUCIANO', 'DANIEL - RPCI', 'EDSON - RPCI'
+            ];
+            this.salvarDocentes();
+          }
+        },
+        salvarDocentes() {
+          localStorage.setItem('lista_docentes_firjan', JSON.stringify(this.listaDocentes));
+        },
+        adicionarDocenteManual() {
+          if (!this.novoDocenteNome.trim()) return;
+          const nome = this.novoDocenteNome.trim().toUpperCase();
+          if (!this.listaDocentes.includes(nome)) {
+            this.listaDocentes.push(nome);
+            this.salvarDocentes();
+            this.guardarDados();
+            this.mensagemSucessoDocente = `"${nome}" cadastrado!`;
+            setTimeout(() => { this.mensagemSucessoDocente = ''; }, 3000);
+          }
+          this.novoDocenteNome = '';
+        },
+        iniciarEdicaoDocente(index) {
+          this.docenteEmEdicaoIndex = index;
+          this.nomeEdicaoDocente = this.listaDocentes[index];
+        },
+        cancelarEdicaoDocente() {
+          this.docenteEmEdicaoIndex = null;
+          this.nomeEdicaoDocente = '';
+        },
+        confirmarEdicaoDocente(index) {
+          const nomeAntigo = this.listaDocentes[index];
+          const nomeNovo = this.nomeEdicaoDocente.trim().toUpperCase();
+
+          if (nomeNovo && nomeNovo !== nomeAntigo) {
+            this.listaDocentes[index] = nomeNovo;
+            this.substituirNomeDocenteNosDados(nomeAntigo, nomeNovo);
+            this.salvarDocentes();
+            this.guardarDados();
+          }
+          this.docenteEmEdicaoIndex = null;
+        },
+        substituirNomeDocenteNosDados(antigo, novo) {
+          if (!this.dados) return;
+          Object.keys(this.dados).forEach(sem => {
+            Object.keys(this.dados[sem]).forEach(tur => {
+              Object.keys(this.dados[sem][tur]).forEach(amb => {
+                if (Array.isArray(this.dados[sem][tur][amb])) {
+                  this.dados[sem][tur][amb].forEach(item => {
+                    if (item.planejado === antigo) item.planejado = novo;
+                    if (item.real === antigo) item.real = novo;
+                  });
+                }
+              });
+            });
+          });
+        },
+        removerDocente(index) {
+          const nome = this.listaDocentes[index];
+          this.solicitarConfirmacao({
+            titulo: 'Remover Docente',
+            mensagem: `Tem certeza que deseja remover "${nome}" da lista de docentes cadastrados?`,
+            textoConfirmar: 'Sim, remover',
+            textoCancelar: 'Cancelar',
+            acaoConfirmar: () => {
+              this.listaDocentes.splice(index, 1);
+              this.salvarDocentes();
+              this.guardarDados();
+            }
+          });
+        },
+
+        async carregarDados() {
+          const guardado = localStorage.getItem('planejamento_firjan_jacarepagua');
+          if (guardado) {
+            try {
+              const lido = JSON.parse(guardado);
+              this.dados = Object.assign({}, this.dados, lido);
+            } catch(e) {}
+          }
+
+          if (typeof google !== 'undefined' && google.script && google.script.run) {
+            this.estadoSync = 'carregando';
+            google.script.run
+              .withSuccessHandler((resposta) => {
+                if (resposta) {
+                  if (resposta.dados && Array.isArray(resposta.dados) && resposta.dados.length > 0) {
+                    resposta.dados.forEach(r => {
+                      if (Array.isArray(r) && r.length >= 6) {
+                        const [semana, turno, amb, diaIdx, planeado, real] = r;
+                        const item = this.getItem(semana, turno, amb, parseInt(diaIdx));
+                        item.planejado = planeado || '';
+                        item.real = real || '';
+                      }
+                    });
+                  }
+                  if (resposta.docentes && Array.isArray(resposta.docentes) && resposta.docentes.length > 0) {
+                    resposta.docentes.forEach(d => {
+                      if (!this.listaDocentes.includes(d)) this.listaDocentes.push(d);
+                    });
+                    this.salvarDocentes();
+                  }
+                }
+                this.estadoSync = 'sucesso';
+              })
+              .withFailureHandler(() => {
+                this.estadoSync = 'offline';
+              })
+              .lerTudo();
+          }
+        },
+
+        guardarDados() {
+          localStorage.setItem('planejamento_firjan_jacarepagua', JSON.stringify(this.dados));
+          this.salvarDocentes();
+
+          if (this.saveDebounceTimer) clearTimeout(this.saveDebounceTimer);
+          this.saveDebounceTimer = setTimeout(() => {
+            this.sincronizarComNuvem();
+          }, 1200);
+        },
+
+        sincronizarComNuvem() {
+          if (this.isOffline) {
+            this.estadoSync = 'offline';
+            return;
+          }
+
+          const listaParaSalvar = [];
+          Object.keys(this.dados).forEach(semana => {
+            Object.keys(this.dados[semana]).forEach(turno => {
+              Object.keys(this.dados[semana][turno]).forEach(amb => {
+                if (Array.isArray(this.dados[semana][turno][amb])) {
+                  this.dados[semana][turno][amb].forEach((item, diaIdx) => {
+                    if (item && (item.planejado || item.real)) {
+                      listaParaSalvar.push([semana, turno, amb, diaIdx, item.planejado || '', item.real || '']);
+                    }
+                  });
+                }
+              });
+            });
+          });
+
+          const pacote = {
+            dados: listaParaSalvar,
+            docentes: this.listaDocentes
+          };
+
+          if (typeof google !== 'undefined' && google.script && google.script.run) {
+            this.estadoSync = 'salvando';
+            google.script.run
+              .withSuccessHandler(() => {
+                this.estadoSync = 'sucesso';
+              })
+              .withFailureHandler(() => {
+                this.estadoSync = 'erro';
+              })
+              .salvarTudo(pacote);
+          } else {
+            this.estadoSync = 'offline';
+          }
+        },
+
+        getDadosCard(amb) {
+          return this.getItem(this.semanaChave, this.turnoDashboard, amb, this.diaAtualIndice);
+        },
+        temAlteracao(amb) {
+          const item = this.getDadosCard(amb);
+          const p = item && item.planejado ? String(item.planejado).trim().toLowerCase() : '';
+          const r = item && item.real ? String(item.real).trim().toLowerCase() : '';
+          if (!p && !r) return false;
+          return p !== r;
+        },
+        getCardStatusClass(amb) {
+          const item = this.getDadosCard(amb);
+          const p = item && item.planejado ? String(item.planejado).trim() : '';
+          const r = item && item.real ? String(item.real).trim() : '';
+          if (!p && !r) return 'border-slate-200 bg-white';
+          if (this.temAlteracao(amb)) return 'border-amber-400 bg-amber-50/50 shadow-amber-100';
+          return 'border-emerald-500 bg-emerald-50/40 shadow-emerald-100';
+        },
+        getStatusBadgeClass(amb) {
+          const item = this.getDadosCard(amb);
+          const p = item && item.planejado ? String(item.planejado).trim() : '';
+          const r = item && item.real ? String(item.real).trim() : '';
+          if (!p && !r) return 'bg-slate-100 text-slate-500';
+          if (this.temAlteracao(amb)) return 'bg-amber-100 text-amber-800 border border-amber-300';
+          return 'bg-emerald-100 text-emerald-800 border border-emerald-300';
+        },
+        getStatusText(amb) {
+          const item = this.getDadosCard(amb);
+          const p = item && item.planejado ? String(item.planejado).trim() : '';
+          const r = item && item.real ? String(item.real).trim() : '';
+          if (!p && !r) return 'Vago';
+          if (this.temAlteracao(amb)) return 'Alterado';
+          return 'OK';
+        },
+        getCelulaClass(amb, dIdx) {
+          const item = this.getItem(this.semanaChave, this.turnoPlanejamento, amb, dIdx);
+          const p = item && item.planejado ? String(item.planejado).trim().toLowerCase() : '';
+          const r = item && item.real ? String(item.real).trim().toLowerCase() : '';
+          if (!p && !r) return 'border-slate-200';
+          if (p !== r) return 'border-amber-400 bg-amber-50 text-amber-900';
+          return 'border-emerald-400 bg-emerald-50 text-emerald-900';
+        },
+        limparTurno() {
+          this.solicitarConfirmacao({
+            titulo: 'Limpar Registros do Turno',
+            mensagem: `Tem certeza que deseja limpar todos os registros marcados para o turno da ${this.turnoPlanejamento}? Esta ação desmarcará os docentes em todos os ambientes neste turno.`,
+            textoConfirmar: 'Sim, limpar tudo',
+            textoCancelar: 'Cancelar',
+            acaoConfirmar: () => {
+              this.ambientes.forEach(amb => {
+                this.dados[this.semanaChave][this.turnoPlanejamento][amb] = [
+                  { planejado: '', real: '' },
+                  { planejado: '', real: '' },
+                  { planejado: '', real: '' },
+                  { planejado: '', real: '' },
+                  { planejado: '', real: '' }
+                ];
+              });
+              this.guardarDados();
+            }
+          });
+        }
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
